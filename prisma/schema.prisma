@@ -1,0 +1,104 @@
+// Prisma schema — E-commerce (modern shoe store)
+// Docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  phone     String?
+  role      Role     @default(USER)
+  orders    Order[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Product {
+  id          String      @id @default(cuid())
+  slug        String      @unique
+  name        String
+  description String
+  brand       String
+  category    String // e.g. Running, Lifestyle, Basketball
+  gender      String // Men, Women, Unisex
+  // price stored in minor units (cents) to avoid float rounding issues
+  price       Int
+  compareAt   Int? // original price for showing discounts
+  images      String[]
+  colors      String[]
+  sizes       Int[] // EU sizes
+  stock       Int         @default(0)
+  rating      Float       @default(0)
+  reviewCount Int         @default(0)
+  featured    Boolean     @default(false)
+  isActive    Boolean     @default(true)
+  orderItems  OrderItem[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([category])
+  @@index([featured])
+}
+
+model Order {
+  id            String      @id @default(cuid())
+  // Human-friendly reference shown to customers
+  reference     String      @unique
+  userId        String?
+  user          User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  customerName  String
+  customerEmail String
+  customerPhone String
+  address       String
+  city          String
+  notes         String?
+  status        OrderStatus @default(PENDING)
+  // monetary values in minor units (cents)
+  subtotal      Int
+  shipping      Int         @default(0)
+  total         Int
+  items         OrderItem[]
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  @@index([userId])
+}
+
+model OrderItem {
+  id        String  @id @default(cuid())
+  orderId   String
+  order     Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId String?
+  product   Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  // snapshot of product at purchase time
+  name      String
+  image     String
+  price     Int
+  quantity  Int
+  size      Int?
+  color     String?
+
+  @@index([orderId])
+}
